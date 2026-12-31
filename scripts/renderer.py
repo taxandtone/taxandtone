@@ -232,6 +232,197 @@ def _scene_card_html(script: dict, scene: dict, scene_idx: int, is_cta: bool, sz
 </html>"""
 
 
+def render_reel_cover(
+    script: dict,
+    hero_media_path: Path | None,
+    hero_media_type: str | None,
+    out_jpg: Path,
+) -> Path:
+    """Create a high-CTR 1080x1920 Reel thumbnail centered inside IG's 4:5 / 1:1 grid safe zone."""
+    out_jpg.parent.mkdir(parents=True, exist_ok=True)
+    frame_png = out_jpg.with_suffix(".frame.png")
+
+    if hero_media_type == "video" and hero_media_path and hero_media_path.exists():
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-ss", "0.8", "-i", str(hero_media_path),
+                "-frames:v", "1",
+                "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
+                str(frame_png),
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        bg_uri = frame_png.resolve().as_uri()
+    elif hero_media_type == "image" and hero_media_path and hero_media_path.exists():
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-i", str(hero_media_path),
+                "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
+                str(frame_png),
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        bg_uri = frame_png.resolve().as_uri()
+    else:
+        bg_uri = ""
+
+    logo_uri = _logo_data_uri()
+    pillar = script.get("pillar", "tax")
+    pillar_label = pillar.capitalize()
+    shape_markup = PILLAR_SHAPE.get(pillar, PILLAR_SHAPE["tax"])
+    event_blend = script.get("event_blend", "").strip()
+    eyebrow = html.escape(event_blend or script.get("eyebrow", "MUST KNOW"))
+    headline_html = _highlight_gold(script.get("headline", "Protect & grow your business."))
+    service_label = html.escape(script.get("service", "Tax & Tone"))
+    bg_css = f"background-image: url('{bg_uri}'); background-size: cover; background-position: center;" if bg_uri else "background: #0E1729;"
+    logo_img = f'<img src="{logo_uri}" class="logo-img" />' if logo_uri else '<span class="gold">Tax &amp; Tone</span>'
+
+    # Everything important sits strictly inside y=420..1500 (safe in 1:1 grid, 4:5 feed, & 9:16 Reels!)
+    cover_html = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  {_font_faces_css()}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{ width: 1080px; height: 1920px; overflow: hidden; font-family: 'Inter', sans-serif; color: #FFF; {bg_css} }}
+  .scrim {{
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 48%, rgba(14,23,41,0.62) 0%, rgba(14,23,41,0.88) 100%);
+  }}
+  .accent-bar {{ position: absolute; top: 0; left: 0; right: 0; height: 12px; background: #F4A51C; }}
+  /* Centered 1080x1080 Instagram Profile Grid Safe Zone (y=420 to y=1500) */
+  .safe-grid {{
+    position: absolute;
+    top: 440px;
+    left: 74px;
+    right: 74px;
+    height: 1040px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+  }}
+  .top-row {{
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }}
+  .logo-img {{ height: 54px; width: auto; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.55)); }}
+  .pillar-chip {{
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 24px; border-radius: 999px;
+    background: rgba(14,23,41,0.82);
+    border: 2px solid #F4A51C;
+    font-size: 24px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  }}
+  .hero-copy {{
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    width: 100%;
+  }}
+  .eyebrow-pill {{
+    display: inline-block;
+    align-self: flex-start;
+    padding: 10px 22px;
+    border-radius: 12px;
+    background: #F4A51C;
+    color: #0E1729;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }}
+  .headline {{
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 84px;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-shadow: 0 10px 36px rgba(0,0,0,0.72);
+  }}
+  .gold {{ color: #F4A51C; }}
+  .service-line {{
+    font-size: 32px;
+    font-weight: 600;
+    color: #E3E7EE;
+    text-shadow: 0 4px 16px rgba(0,0,0,0.65);
+  }}
+  .bottom-row {{
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }}
+  .watch-pill {{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 30px;
+    border-radius: 999px;
+    background: #F4A51C;
+    color: #0E1729;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 30px;
+    box-shadow: 0 12px 30px rgba(244,165,28,0.35);
+  }}
+  .play-tri {{
+    width: 0; height: 0;
+    border-left: 18px solid #0E1729;
+    border-top: 11px solid transparent;
+    border-bottom: 11px solid transparent;
+  }}
+  .site {{
+    font-size: 28px;
+    font-weight: 600;
+    color: #E3E7EE;
+  }}
+</style>
+</head>
+<body>
+  <div class="scrim"></div>
+  <div class="accent-bar"></div>
+  <div class="safe-grid">
+    <div class="top-row">
+      {logo_img}
+      <div class="pillar-chip">
+        <svg width="20" height="20" viewBox="0 0 24 24">{shape_markup}</svg>
+        <span>{pillar_label}</span>
+      </div>
+    </div>
+    <div class="hero-copy">
+      <div class="eyebrow-pill">{eyebrow}</div>
+      <h1 class="headline">{headline_html}</h1>
+      <div class="service-line">{service_label}</div>
+    </div>
+    <div class="bottom-row">
+      <div class="watch-pill"><span class="play-tri"></span><span>WATCH IN 30s</span></div>
+      <div class="site">taxandtone.com</div>
+    </div>
+  </div>
+</body>
+</html>"""
+
+    tmp_png = out_jpg.with_suffix(".cover.png")
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1080, "height": 1920})
+        page.set_content(cover_html, wait_until="load")
+        page.screenshot(path=str(tmp_png))
+        browser.close()
+
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", str(tmp_png), "-q:v", "2", str(out_jpg)],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    frame_png.unlink(missing_ok=True)
+    tmp_png.unlink(missing_ok=True)
+    return out_jpg
+
+
 def _fmt_ass_time(sec: float) -> str:
     sec = max(0.0, sec)
     h = int(sec // 3600)

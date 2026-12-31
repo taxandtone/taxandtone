@@ -3,8 +3,8 @@ import os
 from pathlib import Path
 
 from content_engine import HISTORY_PATH, generate_script, load_json, save_json
-from publisher import publish_instagram_reel, upload_to_github_release
-from renderer import render_video
+from publisher import publish_instagram_reel, upload_asset_to_github_release
+from renderer import render_reel_cover, render_video
 from stock_media import fetch_scene_media
 from voiceover import synthesize_voiceover
 
@@ -48,6 +48,12 @@ def main() -> None:
     render_video(script, scene_media, wav_path, duration, OUT_DIR / "work", final_mp4)
     print(f"[REEL] Rendered: {final_mp4}")
 
+    # High-CTR custom Reel cover thumbnail (centered in IG profile grid safe zone)
+    hero_path, hero_type = scene_media[0]
+    cover_jpg = OUT_DIR / f"cover-{script['date_ist']}.jpg"
+    render_reel_cover(script, hero_path, hero_type, cover_jpg)
+    print(f"[REEL] Cover thumbnail ready: {cover_jpg}")
+
     caption = build_caption(script)
     (OUT_DIR / "caption.txt").write_text(caption, encoding="utf-8")
 
@@ -56,9 +62,10 @@ def main() -> None:
         return
 
     tag = f"media-reel-{script['date_ist']}"
-    video_url = upload_to_github_release(final_mp4, tag)
-    result = publish_instagram_reel(video_url, caption)
-    print(f"[REEL] Published to Instagram Reels: {result}")
+    video_url = upload_asset_to_github_release(final_mp4, tag, content_type="video/mp4")
+    cover_url = upload_asset_to_github_release(cover_jpg, tag, content_type="image/jpeg")
+    result = publish_instagram_reel(video_url, caption, cover_url=cover_url)
+    print(f"[REEL] Published to Instagram Reels with custom cover: {result}")
 
     history = load_json(HISTORY_PATH)
     history.setdefault("runs", []).append({
