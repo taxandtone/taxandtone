@@ -136,12 +136,21 @@ def publish_instagram_reel(video_url: str, caption: str, cover_url: str | None =
 
 
 def post_first_comment(media_id: str, message: str) -> dict:
-    """Post an engaging first comment immediately on a newly published Reel."""
+    """Post an engaging first comment on a newly published Reel with retry & full Meta error logging."""
     token = os.environ["META_PAGE_TOKEN"]
-    resp = requests.post(
-        f"{GRAPH_BASE}/{media_id}/comments",
-        data={"message": message, "access_token": token},
-        timeout=30,
-    )
-    resp.raise_for_status()
-    return resp.json()
+    last_err = None
+    for attempt, wait_s in enumerate((8, 12, 15), start=1):
+        time.sleep(wait_s)
+        resp = requests.post(
+            f"{GRAPH_BASE}/{media_id}/comments",
+            data={"message": message, "access_token": token},
+            timeout=30,
+        )
+        if resp.status_code == 200:
+            return resp.json()
+        last_err = f"HTTP {resp.status_code}: {resp.text}"
+        print(f"[FIRST COMMENT] Attempt {attempt} failed for {media_id}: {last_err}")
+        # Do not keep retrying permanent permission/OAuth errors
+        if any(k in resp.text for k in ("OAuthException", "permission", "(#10)", "(#200)")):
+            break
+    raise RuntimeError(f"First comment failed: {last_err}")
