@@ -192,6 +192,7 @@ Return ONLY valid JSON matching this exact schema:
     }}
   ],
   "caption": "45-80 word Instagram caption driving WhatsApp/DM/email inquiries (short for Story)",
+  "first_comment": "1 short, natural, engaging question (<=22 words) from Tax & Tone inviting founders to comment their challenge/answer to spark discussion (empty string for Story)",
   "hashtags": ["#Tag1", "#Tag2", "#Tag3", "#Tag4", "#Tag5"]
 }}
 """

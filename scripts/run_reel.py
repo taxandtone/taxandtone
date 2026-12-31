@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from content_engine import HISTORY_PATH, generate_script, load_json, save_json
-from publisher import publish_instagram_reel, upload_asset_to_github_release
+from publisher import post_first_comment, publish_instagram_reel, upload_asset_to_github_release
 from renderer import render_reel_cover, render_video
 from stock_media import fetch_scene_media
 from voiceover import synthesize_voiceover
@@ -56,9 +56,13 @@ def main() -> None:
 
     caption = build_caption(script)
     (OUT_DIR / "caption.txt").write_text(caption, encoding="utf-8")
+    first_comment = (script.get("first_comment") or "").strip() or (
+        f"Quick question for founders: what's the hardest part of {script['service']} for your business? Drop it below 👇"
+    )
+    (OUT_DIR / "first_comment.txt").write_text(first_comment, encoding="utf-8")
 
     if dry_run:
-        print("[REEL] DRY_RUN=true — skipping Instagram publish.")
+        print(f"[REEL] DRY_RUN=true — skipping Instagram publish. First comment preview: {first_comment}")
         return
 
     tag = f"media-reel-{script['date_ist']}"
@@ -66,6 +70,14 @@ def main() -> None:
     cover_url = upload_asset_to_github_release(cover_jpg, tag, content_type="image/jpeg")
     result = publish_instagram_reel(video_url, caption, cover_url=cover_url)
     print(f"[REEL] Published to Instagram Reels with custom cover: {result}")
+
+    media_id = result.get("id", "")
+    if media_id and first_comment:
+        try:
+            c_res = post_first_comment(media_id, first_comment)
+            print(f"[REEL] Posted engaging first comment: {c_res}")
+        except Exception as exc:
+            print(f"[REEL] WARNING: First comment failed (check instagram_manage_comments permission): {exc}")
 
     history = load_json(HISTORY_PATH)
     history.setdefault("runs", []).append({
@@ -76,7 +88,7 @@ def main() -> None:
         "topic_id": script["topic_id"],
         "service": script["service"],
         "event_blend": script.get("event_blend", ""),
-        "ig_media_id": result.get("id", ""),
+        "ig_media_id": media_id,
     })
     save_json(HISTORY_PATH, history)
 

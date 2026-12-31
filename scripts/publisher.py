@@ -133,3 +133,15 @@ def publish_instagram_reel(video_url: str, caption: str, cover_url: str | None =
     )
     pub.raise_for_status()
     return pub.json()
+
+
+def post_first_comment(media_id: str, message: str) -> dict:
+    """Post an engaging first comment immediately on a newly published Reel."""
+    token = os.environ["META_PAGE_TOKEN"]
+    resp = requests.post(
+        f"{GRAPH_BASE}/{media_id}/comments",
+        data={"message": message, "access_token": token},
+        timeout=30,
+    )
+    resp.raise_for_status()
+    return resp.json()

@@ -1,0 +1,48 @@
+name: Reel Comment Auto-Reply & DM (Every 5 min)
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: taxandtone-comment-autoreply
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  reply-and-dm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install requests google-genai
+
+      - name: Reply to new Reel comments and send auto-DMs
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: python scripts/comment_autoreply.py
+
+      - name: Commit updated comment_replied.json
+        run: |
+          git config user.name "taxandtone-bot"
+          git config user.email "bot@taxandtone.com"
+          if ! git diff --quiet data/comment_replied.json; then
+            git add data/comment_replied.json
+            git commit -m "chore: log comment replies and auto-DMs [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi
