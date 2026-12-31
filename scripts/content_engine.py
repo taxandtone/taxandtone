@@ -185,7 +185,7 @@ Return ONLY valid JSON matching this exact schema:
       "headline": "short punchy on-screen title (<=8 words)",
       "subtext": "concise supporting line (<=14 words)",
       "icon": "one of: shield, chart, megaphone, document, spark, rocket, users, globe, calendar, rupee, check",
-      "media_query": "2-4 English visual words for vertical stock video/photo search on Pexels/Pixabay (e.g. 'indian entrepreneur office', 'financial documents desk', 'product packaging studio', 'diwali lights business')"
+      "media_query": "2-4 English visual words for vertical stock video/photo search on Coverr/Unsplash (e.g. 'indian entrepreneur office', 'financial documents desk', 'product packaging studio', 'diwali lights business')"
     }}
   ],
   "caption": "40-75 word Instagram caption driving DMs/WhatsApp inquiries (for Reels; keep short for Story)",

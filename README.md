@@ -13,7 +13,7 @@ Cloud-based automation for **@taxandtone** (`taxandtone.com` · `+91 62047 75620
 
 - **Alternating languages:** English and Hindi alternate daily (anchored at `2027-01-01` in `config/brand.json`).
 - **Puck & Aoede voices:** Gemini TTS (`gemini-2.5-flash-preview-tts` → `gemini-2.5-pro-preview-tts`) alternates **Puck** (male) and **Aoede** (female) across both slots and days.
-- **Full-bleed Pexels & Pixabay media:** Portrait videos/photos fill the full `1080×1920` screen edge-to-edge (`object-fit: cover`, no boxed frames).
+- **Full-bleed Coverr & Unsplash media:** Videos from Coverr and portrait photos from Unsplash fill the full `1080×1920` screen edge-to-edge (`object-fit: cover`, no boxed frames).
 - **Icons & animations:** Animated SVG icons, pillar chips (■ Tax / ● Tone / ╱ Growth), progress bars, Ken Burns zoom, fade transitions, and pulsing WhatsApp/website contact card.
 - **Festival, holiday & compliance blending:** `config/calendar_events.json` automatically adapts topics for Indian festivals, national holidays, and tax/GST/TDS/ITR due dates.
 - **Lead-gen & no-repeat guards:** 45-day `topic_id` cooldown and one distinct service per slot per day (`data/history.json`).
@@ -23,8 +23,8 @@ Cloud-based automation for **@taxandtone** (`taxandtone.com` · `+91 62047 75620
 Add these in **Settings → Secrets and variables → Actions**:
 
 - `GEMINI_API_KEY`
-- `PIXABAY_API_KEY`
-- `PEXELS_API_KEY`
+- `COVERR_API_KEY`
+- `UNSPLASH_ACCESS_KEY`
 - `META_PAGE_TOKEN`
 - `IG_USER_ID` (`17841457589811856` for `@taxandtone`)
 - `META_PAGE_ID` (`1502850839578261`)

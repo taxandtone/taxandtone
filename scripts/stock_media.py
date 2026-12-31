@@ -18,73 +18,12 @@ def _download(url: str, dest: Path) -> Path:
     return dest
 
 
-def _search_pexels_video(query: str, api_key: str) -> str | None:
+def _search_coverr_video(query: str, api_key: str) -> str | None:
+    """Search Coverr API for high-quality MP4 B-roll videos."""
     resp = requests.get(
-        "https://api.pexels.com/videos/search",
-        headers={"Authorization": api_key},
-        params={"query": query, "orientation": "portrait", "per_page": 6, "size": "medium"},
-        timeout=20,
-    )
-    if resp.status_code != 200:
-        return None
-    for vid in resp.json().get("videos", []):
-        files = sorted(
-            vid.get("video_files", []),
-            key=lambda x: abs((x.get("height") or 0) - 1920),
-        )
-        for vf in files:
-            h = vf.get("height") or 0
-            w = vf.get("width") or 0
-            if vf.get("file_type") == "video/mp4" and h >= w and h >= 720:
-                return vf["link"]
-    return None
-
-
-def _search_pexels_photo(query: str, api_key: str) -> str | None:
-    resp = requests.get(
-        "https://api.pexels.com/v1/search",
-        headers={"Authorization": api_key},
-        params={"query": query, "orientation": "portrait", "per_page": 6},
-        timeout=20,
-    )
-    if resp.status_code != 200:
-        return None
-    photos = resp.json().get("photos", [])
-    if not photos:
-        return None
-    src = photos[0].get("src", {})
-    return src.get("large2x") or src.get("portrait") or src.get("original")
-
-
-def _search_pixabay_video(query: str, api_key: str) -> str | None:
-    resp = requests.get(
-        "https://pixabay.com/api/videos/",
-        params={"key": api_key, "q": query, "per_page": 8, "safesearch": "true"},
-        timeout=20,
-    )
-    if resp.status_code != 200:
-        return None
-    for hit in resp.json().get("hits", []):
-        vids = hit.get("videos", {})
-        for tier in ("large", "medium", "small"):
-            cand = vids.get(tier) or {}
-            url = cand.get("url")
-            if url:
-                return url
-    return None
-
-
-def _search_pixabay_photo(query: str, api_key: str) -> str | None:
-    resp = requests.get(
-        "https://pixabay.com/api/",
-        params={
-            "key": api_key,
-            "q": query,
-            "image_type": "photo",
-            "orientation": "vertical",
-            "per_page": 8,
-            "safesearch": "true",
-        },
+        "https://api.coverr.co/videos",
+        headers={"Authorization": f"Bearer {api_key}"},
+        params={"query": query, "urls": "true", "page_size": 10},
         timeout=20,
     )
     if resp.status_code != 200:
@@ -92,31 +31,58 @@ def _search_pixabay_photo(query: str, api_key: str) -> str | None:
     hits = resp.json().get("hits", [])
     if not hits:
         return None
-    return hits[0].get("largeImageURL") or hits[0].get("webformatURL")
+
+    # Prefer vertical/portrait videos first, then fall back to any HD MP4
+    for require_vertical in (True, False):
+        for hit in hits:
+            if hit.get("is_premium"):
+                continue
+            is_vert = bool(hit.get("is_vertical"))
+            if require_vertical and not is_vert:
+                continue
+            urls = hit.get("urls") or {}
+            mp4 = urls.get("mp4_download") or urls.get("mp4") or urls.get("mp4_preview")
+            if mp4:
+                return mp4
+    return None
+
+
+def _search_unsplash_photo(query: str, access_key: str) -> str | None:
+    """Search Unsplash API for portrait full-bleed photos."""
+    resp = requests.get(
+        "https://api.unsplash.com/search/photos",
+        headers={"Authorization": f"Client-ID {access_key}"},
+        params={
+            "query": query,
+            "orientation": "portrait",
+            "per_page": 8,
+            "content_filter": "high",
+        },
+        timeout=20,
+    )
+    if resp.status_code != 200:
+        return None
+    results = resp.json().get("results", [])
+    if not results:
+        return None
+    urls = results[0].get("urls") or {}
+    return urls.get("regular") or urls.get("full") or urls.get("raw")
 
 
 def fetch_scene_media(query: str, scene_idx: int, media_dir: Path) -> tuple[Path | None, AssetType | None]:
-    """Fetch vertical full-bleed stock media from Pexels and Pixabay."""
-    pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
-    pixabay_key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    """Fetch full-bleed vertical stock media from Coverr (videos) and Unsplash (photos)."""
+    coverr_key = os.environ.get("COVERR_API_KEY", "").strip()
+    unsplash_key = os.environ.get("UNSPLASH_ACCESS_KEY", "").strip()
 
-    queries = [query, "indian business owner office", "modern business growth"]
+    queries = [query, "indian business owner office", "modern business finance"]
 
     for q in queries:
-        if pexels_key:
-            url = _search_pexels_video(q, pexels_key)
+        if coverr_key:
+            url = _search_coverr_video(q, coverr_key)
             if url:
                 return _download(url, media_dir / f"scene_{scene_idx}.mp4"), "video"
-        if pixabay_key:
-            url = _search_pixabay_video(q, pixabay_key)
-            if url:
-                return _download(url, media_dir / f"scene_{scene_idx}.mp4"), "video"
-        if pexels_key:
-            url = _search_pexels_photo(q, pexels_key)
-            if url:
-                return _download(url, media_dir / f"scene_{scene_idx}.jpg"), "image"
-        if pixabay_key:
-            url = _search_pixabay_photo(q, pixabay_key)
+        if unsplash_key:
+            url = _search_unsplash_photo(q, unsplash_key)
             if url:
                 return _download(url, media_dir / f"scene_{scene_idx}.jpg"), "image"
 
