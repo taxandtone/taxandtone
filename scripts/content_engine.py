@@ -34,7 +34,7 @@ def get_rotation(today: datetime.date, slot: str, brand: dict) -> dict:
     # Alternate Hindi & English by day
     language = "English" if day_index % 2 == 0 else "Hindi"
 
-    # Alternate Puck (male) & Aoede (female): each day has 1 male + 1 female, and flips across days
+    # Alternate Puck (male) & Aoede (female): each day has 1 male + 1 female, flipping daily
     slot_offset = 0 if slot == "story" else 1
     is_male = (day_index + slot_offset) % 2 == 0
     voice = brand["voices"]["male"] if is_male else brand["voices"]["female"]
@@ -61,7 +61,6 @@ def get_calendar_event(today: datetime.date) -> dict | None:
         if ev["month_day"] == md:
             return ev
 
-    # Look ahead 1-2 days for compliance deadlines
     for delta in (1, 2):
         upcoming = today + datetime.timedelta(days=delta)
         u_md = upcoming.strftime("%m-%d")
@@ -121,13 +120,13 @@ def generate_script(slot: str) -> dict:
     if rotation["language"] == "Hindi":
         lang_rule = (
             "VOICEOVER LANGUAGE: Natural, conversational Indian Hindi written in Devanagari script "
-            "(for TTS pronunciation — mix common business terms naturally like जीएसटी/GST, ITR, ब्रांडिंग, टैक्स एंड टोन). "
-            "ON-SCREEN TEXT & SUBTITLES: Crisp Hinglish (Roman script) or simple English with ₹/lakh/crore so busy founders scan it fast."
+            "(for TTS pronunciation — mix common business terms naturally like जीएसटी, ITR, ब्रांडिंग, टैक्स एंड टोन). "
+            "ON-SCREEN TEXT & SUBTITLES (`subtitle_text`): Crisp Hinglish (Roman script, NEVER Devanagari on screen) with ₹/lakh/crore so busy founders read it instantly."
         )
     else:
         lang_rule = (
             "VOICEOVER LANGUAGE: Natural, warm, confident Indian English. "
-            "ON-SCREEN TEXT & SUBTITLES: Clean Indian English (₹, lakh, crore, GST, ITR)."
+            "ON-SCREEN TEXT & SUBTITLES (`subtitle_text`): Clean Indian English (₹, lakh, crore, GST, ITR)."
         )
 
     if slot == "story":
@@ -136,18 +135,18 @@ FORMAT: 11 AM IST Instagram VIDEO STORY (target duration: 12 to 15 seconds spoke
 PURPOSE: Present ONE sharp "Business Fact of the Day" tied to a single Tax & Tone service.
 - Hook the business owner immediately with a surprising, useful fact or rule they must know.
 - Do NOT sound like a stiff ad — frame it as a smart, actionable business fact.
-- End with a warm lead-generation CTA inviting them to connect with Tax & Tone (T&T) and clearly displaying/mentioning +91 62047 75620 and taxandtone.com.
+- End with a warm lead-generation CTA inviting them to connect with Tax & Tone (T&T) — mention +91 62047 75620, taxandtone.com, and info@taxandtone.com.
 - Voiceover word count: 32–42 words (fits naturally in ~12–15 seconds).
-- Scenes: exactly 3 concise beats (1: Fact Hook, 2: Why It Matters, 3: T&T CTA with contact details).
+- Scenes: **exactly 4 fast, punchy beats** (~3–4s each: 1: Hook Fact, 2: The Rule/Number, 3: Why It Matters, 4: T&T CTA with phone, website & email).
 """
     else:
         format_spec = """
 FORMAT: 8 PM IST Instagram REEL (target duration: ~30 seconds spoken).
 PURPOSE: Explain ONE important thing every Indian business owner must know, tied directly to a single Tax & Tone service.
 - Go deeper than a headline: explain WHAT it is, WHY founders miss it (or what it costs them), and the PRACTICAL step to fix it.
-- End with a strong, trust-building lead-generation CTA saying Tax & Tone can handle this end-to-end and to connect at +91 62047 75620 or taxandtone.com (mention free business review if natural).
+- End with a strong, trust-building lead-generation CTA saying Tax & Tone can handle this end-to-end and to connect at +91 62047 75620, taxandtone.com, or info@taxandtone.com (mention free business review).
 - Voiceover word count: 72–88 words (fits naturally in ~28–32 seconds).
-- Scenes: exactly 4 clear beats (1: Hook, 2: The Mistake / Rule Explained, 3: What To Do, 4: Strong T&T CTA with contact details).
+- Scenes: **exactly 6 dynamic, fast-paced beats** (~4.5–5.5s each so the Reel stays visually fresh and uses more videos: 1: Hook, 2: Core Fact, 3: Common Mistake, 4: Real Impact, 5: Simple Fix, 6: Strong T&T CTA with phone, website & email).
 """
 
     prompt = f"""
@@ -175,21 +174,25 @@ Return ONLY valid JSON matching this exact schema:
   "pillar": "tax" | "tone" | "growth",
   "service": "exact service chosen",
   "event_blend": "festival/holiday/deadline name or empty string",
-  "eyebrow": "2-4 word label e.g. Business Fact / Must Know / Festive Tip",
-  "headline": "short punchy headline (<=10 words), wrap 2-4 key words in **double asterisks** for gold highlight",
-  "voiceover_script": "complete single-shot spoken script matching the target word count and language",
+  "eyebrow": "2-3 word label e.g. Business Fact / Must Know / Festive Tip",
+  "headline": "short punchy headline (<=9 words), wrap 2-3 key words in **double asterisks** for gold highlight",
+  "voiceover_script": "complete single-shot spoken script matching target word count and language",
+  "subtitle_text": "exact matching caption text in Roman script (Hinglish if Hindi day, English if English day) with 1-to-1 meaning to voiceover_script for synced word-by-word karaoke subtitles",
   "cta_line": "short lead-gen CTA line for the end card",
   "scenes": [
     {{
-      "badge": "1-3 words",
-      "headline": "short punchy on-screen title (<=8 words)",
-      "subtext": "concise supporting line (<=14 words)",
+      "badge": "1-2 words",
+      "headline": "short punchy on-screen title (<=6 words, wrap key word in **gold**)",
+      "subtext": "concise supporting line (<=10 words)",
       "icon": "one of: shield, chart, megaphone, document, spark, rocket, users, globe, calendar, rupee, check",
-      "media_query": "2-4 English visual words for vertical stock video/photo search on Coverr/Unsplash (e.g. 'indian entrepreneur office', 'financial documents desk', 'product packaging studio', 'diwali lights business')"
+      "media_queries": [
+        "literal 2-3 word stock video query (no abstract buzzwords, e.g. 'accountant calculator desk', 'laptop spreadsheet coffee', 'business handshake office')",
+        "broader visual fallback query (e.g. 'small business owner', 'office meeting vertical')"
+      ]
     }}
   ],
-  "caption": "40-75 word Instagram caption driving DMs/WhatsApp inquiries (for Reels; keep short for Story)",
-  "hashtags": ["#Tag1", "#Tag2", "#Tag3", "#Tag4"]
+  "caption": "45-80 word Instagram caption driving WhatsApp/DM/email inquiries (short for Story)",
+  "hashtags": ["#Tag1", "#Tag2", "#Tag3", "#Tag4", "#Tag5"]
 }}
 """
 
@@ -213,7 +216,7 @@ Return ONLY valid JSON matching this exact schema:
                     ),
                 )
                 data = _extract_json(resp.text)
-                print(f"[CONTENT] Generated using {model}")
+                print(f"[CONTENT] Generated using {model} ({len(data.get('scenes', []))} scenes)")
                 data.update({
                     "slot": slot,
                     "date_ist": rotation["date_ist"],

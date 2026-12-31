@@ -1,9 +1,16 @@
+import base64
 import html
+import random
 import re
 import subprocess
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+LOGO_DARK = ROOT / "assets" / "logo_dark.png"
+FONTS_DIR = ROOT / "assets" / "fonts"
+MUSIC_DIR = ROOT / "assets" / "music"
 
 ICONS_SVG = {
     "shield": '<path d="M12 2l7 4v6c0 5-3.5 9.5-7 10-3.5-.5-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/>',
@@ -26,49 +33,138 @@ PILLAR_SHAPE = {
 }
 
 
+def _font_faces_css() -> str:
+    sg_b = (FONTS_DIR / "SpaceGrotesk-Bold.ttf").resolve().as_uri()
+    sg_sb = (FONTS_DIR / "SpaceGrotesk-SemiBold.ttf").resolve().as_uri()
+    in_r = (FONTS_DIR / "Inter-Regular.ttf").resolve().as_uri()
+    in_m = (FONTS_DIR / "Inter-Medium.ttf").resolve().as_uri()
+    in_sb = (FONTS_DIR / "Inter-SemiBold.ttf").resolve().as_uri()
+    return f"""
+    @font-face {{ font-family: 'Space Grotesk'; src: url('{sg_sb}') format('truetype'); font-weight: 600; }}
+    @font-face {{ font-family: 'Space Grotesk'; src: url('{sg_b}') format('truetype'); font-weight: 700; }}
+    @font-face {{ font-family: 'Inter'; src: url('{in_r}') format('truetype'); font-weight: 400; }}
+    @font-face {{ font-family: 'Inter'; src: url('{in_m}') format('truetype'); font-weight: 500; }}
+    @font-face {{ font-family: 'Inter'; src: url('{in_sb}') format('truetype'); font-weight: 600 700; }}
+    """
+
+
+def _logo_data_uri() -> str:
+    if LOGO_DARK.exists():
+        b64 = base64.b64encode(LOGO_DARK.read_bytes()).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+    return ""
+
+
 def _highlight_gold(text: str) -> str:
     safe = html.escape(text)
     return re.sub(r"\*\*(.+?)\*\*", r'<span class="gold">\1</span>', safe)
 
 
-def _overlay_html(script: dict, scene: dict, scene_idx: int, total_scenes: int, is_cta: bool) -> str:
-    brand = script["brand"]
+def _safe_zone(slot: str) -> dict:
+    if slot == "reel":
+        return {"top": 270, "bottom": 470, "left": 64, "right": 152, "sub_margin_v": 410}
+    return {"top": 258, "bottom": 365, "left": 68, "right": 68, "sub_margin_v": 340}
+
+
+def _scene_header_html(script: dict, sz: dict) -> str:
+    logo_uri = _logo_data_uri()
     pillar = script.get("pillar", "tax")
     pillar_label = pillar.capitalize()
-    icon_markup = ICONS_SVG.get(scene.get("icon", "spark"), ICONS_SVG["spark"])
     shape_markup = PILLAR_SHAPE.get(pillar, PILLAR_SHAPE["tax"])
+    logo_img = f'<img src="{logo_uri}" class="logo-img" />' if logo_uri else '<span class="brand-fallback">Tax <span class="gold">&amp;</span> Tone</span>'
+
+    return f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  {_font_faces_css()}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{ width: 1080px; height: 1920px; background: transparent; overflow: hidden; font-family: 'Inter', sans-serif; color: #FFF; }}
+  .scrim {{
+    position: absolute; inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(14,23,41,0.52) 0%,
+      rgba(14,23,41,0.12) 28%,
+      rgba(14,23,41,0.18) 54%,
+      rgba(14,23,41,0.82) 84%,
+      rgba(14,23,41,0.92) 100%
+    );
+  }}
+  .top-bar {{
+    position: absolute;
+    top: {sz['top']}px;
+    left: {sz['left']}px;
+    right: {sz['right']}px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }}
+  .logo-img {{ height: 50px; width: auto; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.45)); }}
+  .brand-fallback {{ font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 36px; }}
+  .gold {{ color: #F4A51C; }}
+  .pillar-chip {{
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 22px; border-radius: 999px;
+    background: rgba(14,23,41,0.68);
+    border: 1.5px solid rgba(244,165,28,0.7);
+    font-size: 22px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  }}
+  .progress-bg {{
+    position: absolute;
+    top: {sz['top'] - 28}px;
+    left: {sz['left']}px;
+    right: {sz['right']}px;
+    height: 6px; border-radius: 99px;
+    background: rgba(255,255,255,0.25);
+  }}
+</style>
+</head>
+<body>
+  <div class="scrim"></div>
+  <div class="progress-bg"></div>
+  <div class="top-bar">
+    {logo_img}
+    <div class="pillar-chip">
+      <svg width="18" height="18" viewBox="0 0 24 24">{shape_markup}</svg>
+      <span>{pillar_label}</span>
+    </div>
+  </div>
+</body>
+</html>"""
+
+
+def _scene_card_html(script: dict, scene: dict, scene_idx: int, is_cta: bool, sz: dict) -> str:
+    brand = script["brand"]
+    icon_markup = ICONS_SVG.get(scene.get("icon", "spark"), ICONS_SVG["spark"])
     event_blend = script.get("event_blend", "").strip()
-    eyebrow = html.escape(event_blend if (scene_idx == 0 and event_blend) else script.get("eyebrow", "Business Fact"))
-    progress_pct = int(((scene_idx + 1) / total_scenes) * 100)
+    eyebrow = html.escape(event_blend if (scene_idx == 0 and event_blend) else scene.get("badge") or script.get("eyebrow", "Business Fact"))
+
+    card_bottom = sz["bottom"] + (100 if not is_cta else 55)
 
     if is_cta:
-        main_card = f"""
-        <div class="cta-block">
-          <div class="icon-ring">
-            <svg viewBox="0 0 24 24" class="icon-svg">{icon_markup}</svg>
+        inner = f"""
+        <div class="cta-card">
+          <div class="icon-row">
+            <div class="icon-badge"><svg viewBox="0 0 24 24" class="icon-svg">{icon_markup}</svg></div>
+            <div class="eyebrow-dark">Connect with Tax &amp; Tone</div>
           </div>
-          <div class="eyebrow">Tax &amp; Tone · {pillar_label}</div>
-          <h1 class="headline">{_highlight_gold(script.get('cta_line', scene.get('headline', '')))}</h1>
-          <p class="subtext">{html.escape(scene.get('subtext', 'One team. One call. Free business review.'))}</p>
-          <div class="contact-strip">
-            <div class="contact-item">
-              <span class="dot-wa"></span>
-              <span>WhatsApp / Call: <strong>{html.escape(brand['phone'])}</strong></span>
-            </div>
-            <div class="contact-item">
-              <span class="dot-gold"></span>
-              <span>{html.escape(brand['website'])}</span>
-            </div>
+          <h1 class="headline-dark">{html.escape(script.get('cta_line', scene.get('headline', 'Let us handle it end-to-end.')))}</h1>
+          <div class="contact-list">
+            <div class="c-item"><span class="dot-wa"></span><span><strong>{html.escape(brand['phone'])}</strong> &nbsp;·&nbsp; WhatsApp / Call</span></div>
+            <div class="c-item"><span class="dot-navy"></span><span><strong>{html.escape(brand['website'])}</strong></span></div>
+            <div class="c-item"><span class="dot-navy"></span><span><strong>{html.escape(brand['email'])}</strong></span></div>
           </div>
         </div>
         """
     else:
-        main_card = f"""
-        <div class="content-block">
-          <div class="icon-ring">
-            <svg viewBox="0 0 24 24" class="icon-svg">{icon_markup}</svg>
+        inner = f"""
+        <div class="glass-card">
+          <div class="icon-row">
+            <div class="icon-badge-dark"><svg viewBox="0 0 24 24" class="icon-svg-gold">{icon_markup}</svg></div>
+            <div class="eyebrow">{eyebrow}</div>
           </div>
-          <div class="eyebrow">{eyebrow}</div>
           <h1 class="headline">{_highlight_gold(scene.get('headline', ''))}</h1>
           <p class="subtext">{html.escape(scene.get('subtext', ''))}</p>
         </div>
@@ -78,277 +174,223 @@ def _overlay_html(script: dict, scene: dict, scene_idx: int, total_scenes: int, 
 <html>
 <head>
 <meta charset="utf-8" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <style>
+  {_font_faces_css()}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  html, body {{
-    width: 1080px;
-    height: 1920px;
-    background: transparent;
-    overflow: hidden;
-    font-family: 'Inter', -apple-system, sans-serif;
-    color: #FFFFFF;
-  }}
-  /* Scrim keeps full-bleed media visible edge-to-edge without boxing it in frames */
-  .scrim {{
+  html, body {{ width: 1080px; height: 1920px; background: transparent; overflow: hidden; font-family: 'Inter', sans-serif; }}
+  .wrap {{
     position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      180deg,
-      rgba(14,23,41,0.72) 0%,
-      rgba(14,23,41,0.22) 32%,
-      rgba(14,23,41,0.45) 58%,
-      rgba(14,23,41,0.92) 86%,
-      rgba(14,23,41,0.97) 100%
-    );
+    left: {sz['left']}px;
+    right: {sz['right']}px;
+    bottom: {card_bottom}px;
   }}
-  /* Respect IG Story / Reel safe zones: top >= 250px, bottom >= 330px */
-  .top-bar {{
-    position: absolute;
-    top: 250px;
-    left: 64px;
-    right: 64px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  .glass-card {{
+    background: rgba(14,23,41,0.72);
+    border: 2px solid rgba(244,165,28,0.45);
+    border-radius: 30px;
+    padding: 36px 40px;
+    box-shadow: 0 20px 55px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; gap: 18px;
   }}
-  .brand-pill {{
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 700;
-    font-size: 32px;
-    letter-spacing: -0.02em;
-  }}
-  .amp {{ color: #F4A51C; }}
-  .pillar-chip {{
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 22px;
-    border-radius: 999px;
-    background: rgba(14,23,41,0.68);
-    border: 1.5px solid rgba(244,165,28,0.55);
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }}
-  .progress-track {{
-    position: absolute;
-    top: 218px;
-    left: 64px;
-    right: 64px;
-    height: 6px;
-    background: rgba(255,255,255,0.22);
-    border-radius: 99px;
-    overflow: hidden;
-  }}
-  .progress-fill {{
-    width: {progress_pct}%;
-    height: 100%;
+  .cta-card {{
     background: #F4A51C;
-    border-radius: 99px;
+    border-radius: 30px;
+    padding: 38px 40px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.5);
+    display: flex; flex-direction: column; gap: 20px;
+    color: #0E1729;
   }}
-  .content-block, .cta-block {{
-    position: absolute;
-    left: 68px;
-    right: 68px;
-    bottom: 390px;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }}
-  .icon-ring {{
-    width: 96px;
-    height: 96px;
-    border-radius: 26px;
-    background: rgba(244,165,28,0.18);
+  .icon-row {{ display: flex; align-items: center; gap: 18px; }}
+  .icon-badge-dark {{
+    width: 72px; height: 72px; border-radius: 20px;
+    background: rgba(244,165,28,0.16);
     border: 2px solid #F4A51C;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 12px 32px rgba(244,165,28,0.25);
+    display: flex; align-items: center; justify-content: center;
   }}
-  .icon-svg {{
-    width: 52px;
-    height: 52px;
-    fill: none;
-    stroke: #F4A51C;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .icon-badge {{
+    width: 68px; height: 68px; border-radius: 20px;
+    background: #0E1729;
+    display: flex; align-items: center; justify-content: center;
   }}
-  .eyebrow {{
-    font-size: 28px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #F4A51C;
-  }}
-  .headline {{
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 700;
-    font-size: 68px;
-    line-height: 1.08;
-    letter-spacing: -0.025em;
-    text-shadow: 0 6px 24px rgba(0,0,0,0.55);
-  }}
+  .icon-svg-gold {{ width: 40px; height: 40px; fill: none; stroke: #F4A51C; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }}
+  .icon-svg {{ width: 38px; height: 38px; fill: none; stroke: #F4A51C; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }}
+  .eyebrow {{ font-size: 24px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F4A51C; }}
+  .eyebrow-dark {{ font-size: 23px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #0E1729; }}
+  .headline {{ font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 54px; line-height: 1.08; letter-spacing: -0.025em; color: #FFF; }}
+  .headline-dark {{ font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 44px; line-height: 1.1; letter-spacing: -0.02em; color: #0E1729; }}
   .gold {{ color: #F4A51C; }}
-  .subtext {{
-    font-size: 36px;
-    line-height: 1.38;
-    color: #E3E7EE;
-    font-weight: 500;
-    text-shadow: 0 4px 16px rgba(0,0,0,0.6);
-  }}
-  .contact-strip {{
-    margin-top: 8px;
-    padding: 26px 32px;
-    border-radius: 22px;
-    background: rgba(14,23,41,0.88);
-    border: 2px solid #F4A51C;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    font-size: 32px;
-  }}
-  .contact-item {{
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }}
-  .dot-wa {{
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #25D366;
-    display: inline-block;
-  }}
-  .dot-gold {{
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #F4A51C;
-    display: inline-block;
-  }}
-  .footer {{
-    position: absolute;
-    left: 68px;
-    right: 68px;
-    bottom: 330px;
-    display: flex;
-    justify-content: space-between;
-    font-size: 24px;
-    color: rgba(201,210,224,0.88);
-    font-weight: 500;
-  }}
+  .subtext {{ font-size: 30px; line-height: 1.35; color: #E3E7EE; font-weight: 500; }}
+  .contact-list {{ display: flex; flex-direction: column; gap: 11px; margin-top: 4px; font-size: 27px; color: #0E1729; }}
+  .c-item {{ display: flex; align-items: center; gap: 14px; }}
+  .dot-wa {{ width: 18px; height: 18px; border-radius: 50%; background: #25D366; border: 3px solid #0E1729; display: inline-block; }}
+  .dot-navy {{ width: 14px; height: 14px; border-radius: 50%; background: #0E1729; display: inline-block; margin-left: 2px; }}
 </style>
 </head>
 <body>
-  <div class="scrim"></div>
-  <div class="progress-track"><div class="progress-fill"></div></div>
-  <div class="top-bar">
-    <div class="brand-pill">
-      <svg width="32" height="32" viewBox="0 0 24 24">{shape_markup}</svg>
-      <span>Tax <span class="amp">&amp;</span> Tone</span>
-    </div>
-    <div class="pillar-chip">{pillar_label}</div>
-  </div>
-  {main_card}
-  <div class="footer">
-    <span>{html.escape(brand['phone'])}</span>
-    <span>{html.escape(brand['website'])}</span>
-  </div>
+  <div class="wrap">{inner}</div>
 </body>
 </html>"""
 
 
-def _render_overlay_pngs(script: dict, overlays_dir: Path) -> list[Path]:
+def _fmt_ass_time(sec: float) -> str:
+    sec = max(0.0, sec)
+    h = int(sec // 3600)
+    m = int((sec % 3600) // 60)
+    s = int(sec % 60)
+    cs = int(round((sec - int(sec)) * 100))
+    if cs == 100:
+        cs = 0
+        s += 1
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def _build_karaoke_ass(subtitle_text: str, audio_duration: float, sz: dict, out_ass: Path) -> Path:
+    words = re.findall(r"\S+", (subtitle_text or "").strip())
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: TT,Inter,44,&H001CA5F4,&H00FFFFFF,&H000E1729,&H800E1729,1,0,0,0,100,100,0,0,1,4,2,2,{sz['left']},{sz['right']},{sz['sub_margin_v']},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    if not words:
+        out_ass.write_text(header, encoding="utf-8")
+        return out_ass
+
+    chunk_size = 4
+    chunks = [words[i:i + chunk_size] for i in range(0, len(words), chunk_size)]
+    total_chars = max(1, sum(len(w) for w in words))
+    usable_dur = max(2.0, audio_duration - 0.15)
+    t = 0.05
+
+    lines = []
+    for chunk in chunks:
+        chunk_chars = sum(len(w) for w in chunk)
+        dur = usable_dur * (chunk_chars / total_chars)
+        start = _fmt_ass_time(t)
+        end = _fmt_ass_time(t + dur)
+        k_parts = []
+        for w in chunk:
+            cs = max(10, int(round((dur * (len(w) / max(1, chunk_chars))) * 100)))
+            safe_w = w.replace("{", "").replace("}", "")
+            k_parts.append(f"{{\\k{cs}}}{safe_w}")
+        lines.append(f"Dialogue: 0,{start},{end},TT,,0,0,0,,{' '.join(k_parts)}")
+        t += dur
+
+    out_ass.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
+    return out_ass
+
+
+def _build_music_bed(duration: float, out_wav: Path) -> Path:
+    tracks = list(MUSIC_DIR.glob("*.mp3")) + list(MUSIC_DIR.glob("*.wav"))
+    fade_out_st = max(0.0, duration - 1.8)
+    if tracks:
+        chosen = random.choice(tracks)
+        print(f"[MUSIC] Using bundled track: {chosen.name}")
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(chosen),
+                "-t", f"{duration:.3f}",
+                "-af", f"volume=0.14,afade=t=in:st=0:d=1.2,afade=t=out:st={fade_out_st:.3f}:d=1.8",
+                str(out_wav),
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        return out_wav
+
+    print("[MUSIC] No custom track in assets/music/ — generating warm ambient pad")
+    expr = (
+        "0.035*sin(2*PI*130.81*t)+0.028*sin(2*PI*196.00*t)"
+        "+0.022*sin(2*PI*246.94*t)+0.020*sin(2*PI*293.66*t)"
+        "+0.015*sin(2*PI*329.63*t)*(0.75+0.25*sin(2*PI*0.35*t))"
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-f", "lavfi", "-i", f"aevalsrc={expr}:s=44100:d={duration:.3f}",
+            "-af", f"lowpass=f=900,afade=t=in:st=0:d=1.4,afade=t=out:st={fade_out_st:.3f}:d=1.8",
+            str(out_wav),
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    return out_wav
+
+
+def _render_pngs(script: dict, overlays_dir: Path, sz: dict) -> tuple[Path, list[Path]]:
     overlays_dir.mkdir(parents=True, exist_ok=True)
+    header_png = overlays_dir / "header.png"
+    cards: list[Path] = []
     scenes = script["scenes"]
-    paths: list[Path] = []
+
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
+        page.set_content(_scene_header_html(script, sz), wait_until="load")
+        page.screenshot(path=str(header_png), omit_background=True)
+
         for idx, scene in enumerate(scenes):
             is_cta = idx == len(scenes) - 1
-            html_str = _overlay_html(script, scene, idx, len(scenes), is_cta)
-            page.set_content(html_str, wait_until="networkidle")
-            out_png = overlays_dir / f"overlay_{idx}.png"
+            page.set_content(_scene_card_html(script, scene, idx, is_cta, sz), wait_until="load")
+            out_png = overlays_dir / f"card_{idx}.png"
             page.screenshot(path=str(out_png), omit_background=True)
-            paths.append(out_png)
+            cards.append(out_png)
         browser.close()
-    return paths
+    return header_png, cards
 
 
 def _build_scene_clip(
     media_path: Path | None,
     media_type: str | None,
-    overlay_png: Path,
+    header_png: Path,
+    card_png: Path,
     duration: float,
     out_mp4: Path,
 ) -> Path:
     fps = 30
     frames = max(1, int(round(duration * fps)))
-    fade_out_start = max(0.0, duration - 0.35)
+    fade_out_st = max(0.0, duration - 0.30)
 
-    # Full-bleed edge-to-edge scaling with NO letterboxing/boxing + animated fade/zoom
+    card_anim = (
+        f"[2:v]format=rgba,fade=t=in:st=0.05:d=0.40:alpha=1,"
+        f"fade=t=out:st={fade_out_st:.3f}:d=0.25:alpha=1[card];"
+        f"[bg][1:v]overlay=0:0:shortest=1[tmp];"
+        f"[tmp][card]overlay=x=0:y='if(lt(t,0.45),64*(1-t/0.45)*(1-t/0.45),0)':shortest=1[v]"
+    )
+
     if media_type == "video" and media_path and media_path.exists():
-        cmd = [
-            "ffmpeg", "-y",
-            "-stream_loop", "-1", "-i", str(media_path),
-            "-loop", "1", "-t", f"{duration:.3f}", "-i", str(overlay_png),
-            "-filter_complex",
-            (
-                f"[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-                f"crop=1080:1920,setsar=1,fps={fps},trim=duration={duration:.3f},setpts=PTS-STARTPTS[bg];"
-                f"[1:v]format=rgba,fade=t=in:st=0:d=0.45:alpha=1,fade=t=out:st={fade_out_start:.3f}:d=0.3:alpha=1[ov];"
-                f"[bg][ov]overlay=0:0:shortest=1[v]"
-            ),
-            "-map", "[v]",
-            "-t", f"{duration:.3f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-            "-an", str(out_mp4),
-        ]
+        bg_chain = (
+            f"[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+            f"crop=1080:1920,setsar=1,fps={fps},trim=duration={duration:.3f},setpts=PTS-STARTPTS[bg];"
+        )
+        inputs = ["-stream_loop", "-1", "-i", str(media_path)]
     elif media_type == "image" and media_path and media_path.exists():
-        # Smooth Ken Burns zoom on full-bleed photo
-        cmd = [
-            "ffmpeg", "-y",
-            "-loop", "1", "-t", f"{duration:.3f}", "-i", str(media_path),
-            "-loop", "1", "-t", f"{duration:.3f}", "-i", str(overlay_png),
-            "-filter_complex",
-            (
-                f"[0:v]scale=1240:2204:force_original_aspect_ratio=increase,crop=1240:2204,"
-                f"zoompan=z='min(zoom+0.0009,1.10)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps},"
-                f"setsar=1[bg];"
-                f"[1:v]format=rgba,fade=t=in:st=0:d=0.45:alpha=1,fade=t=out:st={fade_out_start:.3f}:d=0.3:alpha=1[ov];"
-                f"[bg][ov]overlay=0:0:shortest=1[v]"
-            ),
-            "-map", "[v]",
-            "-t", f"{duration:.3f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-            "-an", str(out_mp4),
-        ]
+        bg_chain = (
+            f"[0:v]scale=1240:2204:force_original_aspect_ratio=increase,crop=1240:2204,"
+            f"zoompan=z='min(zoom+0.0012,1.12)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps={fps},"
+            f"setsar=1[bg];"
+        )
+        inputs = ["-loop", "1", "-t", f"{duration:.3f}", "-i", str(media_path)]
     else:
-        # Clean navy fallback background if both APIs return nothing
-        cmd = [
-            "ffmpeg", "-y",
-            "-f", "lavfi", "-i", f"color=c=0x0E1729:s=1080x1920:r={fps}:d={duration:.3f}",
-            "-loop", "1", "-t", f"{duration:.3f}", "-i", str(overlay_png),
-            "-filter_complex",
-            (
-                f"[1:v]format=rgba,fade=t=in:st=0:d=0.45:alpha=1[ov];"
-                f"[0:v][ov]overlay=0:0:shortest=1[v]"
-            ),
-            "-map", "[v]",
-            "-t", f"{duration:.3f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-            "-an", str(out_mp4),
-        ]
+        bg_chain = f"[0:v]setsar=1[bg];"
+        inputs = ["-f", "lavfi", "-i", f"color=c=0x0E1729:s=1080x1920:r={fps}:d={duration:.3f}"]
 
+    cmd = [
+        "ffmpeg", "-y",
+        *inputs,
+        "-loop", "1", "-t", f"{duration:.3f}", "-i", str(header_png),
+        "-loop", "1", "-t", f"{duration:.3f}", "-i", str(card_png),
+        "-filter_complex", bg_chain + card_anim,
+        "-map", "[v]",
+        "-t", f"{duration:.3f}",
+        "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+        "-an", str(out_mp4),
+    ]
     subprocess.run(cmd, check=True)
     return out_mp4
 
@@ -362,17 +404,17 @@ def render_video(
     out_mp4: Path,
 ) -> Path:
     work_dir.mkdir(parents=True, exist_ok=True)
-    overlays = _render_overlay_pngs(script, work_dir / "overlays")
+    sz = _safe_zone(script.get("slot", "reel"))
+    header_png, cards = _render_pngs(script, work_dir / "overlays", sz)
 
-    # Add 0.8s tail after voiceover finishes so CTA stays readable
-    total_duration = audio_duration + 0.8
-    per_scene = total_duration / len(overlays)
+    total_duration = audio_duration + 1.1
+    per_scene = total_duration / len(cards)
 
     clips: list[Path] = []
-    for idx, overlay in enumerate(overlays):
+    for idx, card_png in enumerate(cards):
         media_path, media_type = scene_media[idx]
         clip_path = work_dir / f"clip_{idx}.mp4"
-        _build_scene_clip(media_path, media_type, overlay, per_scene, clip_path)
+        _build_scene_clip(media_path, media_type, header_png, card_png, per_scene, clip_path)
         clips.append(clip_path)
 
     concat_list = work_dir / "concat.txt"
@@ -380,22 +422,50 @@ def render_video(
         "\n".join(f"file '{c.resolve()}'" for c in clips) + "\n",
         encoding="utf-8",
     )
-
-    video_only = work_dir / "video_only.mp4"
+    concat_mp4 = work_dir / "video_concat.mp4"
     subprocess.run(
-        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(video_only)],
+        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(concat_mp4)],
         check=True,
     )
 
+    sub_text = script.get("subtitle_text") or script.get("voiceover_script", "")
+    ass_path = _build_karaoke_ass(sub_text, audio_duration, sz, work_dir / "captions.ass")
+    bar_w = 1080 - sz["left"] - sz["right"]
+    bar_y = sz["top"] - 28
+
+    music_wav = _build_music_bed(total_duration, work_dir / "music.wav")
+    mixed_wav = work_dir / "mixed.wav"
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-i", str(voiceover_wav),
+            "-i", str(music_wav),
+            "-filter_complex",
+            "[0:a]apad=pad_dur=1.1[vo];[vo][1:a]amix=inputs=2:duration=first:dropout_transition=2,loudnorm=I=-15:TP=-1.5:LRA=11[a]",
+            "-map", "[a]",
+            "-t", f"{total_duration:.3f}",
+            str(mixed_wav),
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+    ass_esc = str(ass_path.resolve()).replace(":", r"\:")
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [
             "ffmpeg", "-y",
-            "-i", str(video_only),
-            "-i", str(voiceover_wav),
-            "-map", "0:v:0",
+            "-i", str(concat_mp4),
+            "-i", str(mixed_wav),
+            "-f", "lavfi", "-i", f"color=c=0xF4A51C:s={bar_w}x6:r=30:d={total_duration:.3f}",
+            "-filter_complex",
+            (
+                f"[0:v]subtitles='{ass_esc}'[subbed];"
+                f"[2:v]scale=w='max(1,min({bar_w},{bar_w}*t/{total_duration:.3f}))':h=6:eval=frame[bar];"
+                f"[subbed][bar]overlay=x={sz['left']}:y={bar_y}:shortest=1[v]"
+            ),
+            "-map", "[v]",
             "-map", "1:a:0",
-            "-c:v", "copy",
+            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
             "-movflags", "+faststart",
             "-shortest",

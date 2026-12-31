@@ -18,6 +18,7 @@ def build_caption(script: dict) -> str:
         f"{script.get('caption', '').strip()}\n\n"
         f"Need help with {script['service']}? Tax & Tone can handle it end-to-end.\n"
         f"WhatsApp / Call: {brand['phone']}\n"
+        f"Email: {brand['email']}\n"
         f"Website: {brand['website']}\n\n"
         f"{tags}"
     )
@@ -36,11 +37,12 @@ def main() -> None:
     print(f"[REEL] Voiceover ready: {duration:.2f}s")
 
     media_dir = OUT_DIR / "media"
+    used_ids: set[str] = set()
     scene_media = []
     for idx, scene in enumerate(script["scenes"]):
-        path, kind = fetch_scene_media(scene.get("media_query", "indian entrepreneur office"), idx, media_dir)
+        queries = scene.get("media_queries") or scene.get("media_query") or ["indian entrepreneur office"]
+        path, kind = fetch_scene_media(queries, idx, media_dir, used_ids, prefer_video=True)
         scene_media.append((path, kind))
-        print(f"[REEL] Scene {idx} media: {kind} -> {path}")
 
     final_mp4 = OUT_DIR / f"reel-{script['date_ist']}.mp4"
     render_video(script, scene_media, wav_path, duration, OUT_DIR / "work", final_mp4)

@@ -37,7 +37,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install system dependencies (ffmpeg)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fontconfig && mkdir -p ~/.local/share/fonts && cp assets/fonts/*.ttf ~/.local/share/fonts/ && fc-cache -f
 
       - name: Install Python packages
         run: pip install -r requirements.txt

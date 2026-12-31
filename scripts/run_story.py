@@ -24,11 +24,12 @@ def main() -> None:
     print(f"[STORY] Voiceover ready: {duration:.2f}s")
 
     media_dir = OUT_DIR / "media"
+    used_ids: set[str] = set()
     scene_media = []
     for idx, scene in enumerate(script["scenes"]):
-        path, kind = fetch_scene_media(scene.get("media_query", "indian business office"), idx, media_dir)
+        queries = scene.get("media_queries") or scene.get("media_query") or ["indian business office"]
+        path, kind = fetch_scene_media(queries, idx, media_dir, used_ids, prefer_video=True)
         scene_media.append((path, kind))
-        print(f"[STORY] Scene {idx} media: {kind} -> {path}")
 
     final_mp4 = OUT_DIR / f"story-{script['date_ist']}.mp4"
     render_video(script, scene_media, wav_path, duration, OUT_DIR / "work", final_mp4)
