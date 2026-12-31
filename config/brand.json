@@ -1,0 +1,66 @@
+{
+  "brand": "Tax & Tone",
+  "short_name": "T&T",
+  "tagline": "Numbers in order. Brand in tune.",
+  "promise": "One team. One call.",
+  "website": "taxandtone.com",
+  "website_url": "https://www.taxandtone.com",
+  "phone": "+91 62047 75620",
+  "whatsapp_url": "https://wa.me/916204775620",
+  "email": "info@taxandtone.com",
+  "colors": {
+    "deep": "#0E1729",
+    "navy": "#1B2A4A",
+    "gold": "#F4A51C",
+    "gold_ink": "#9A5B00",
+    "soft": "#C9D2E0",
+    "mist": "#F4F6F9",
+    "white": "#FFFFFF",
+    "whatsapp": "#25D366"
+  },
+  "fonts": {
+    "headline": "Space Grotesk",
+    "body": "Inter"
+  },
+  "services": {
+    "tax": [
+      "GST registration",
+      "GST return filing & reconciliation",
+      "GST notice handling",
+      "Income tax & ITR filing",
+      "TDS & TCS returns",
+      "Accounting & bookkeeping",
+      "Internal audit & assurance",
+      "FSSAI registration & renewal",
+      "IEC update & export compliance",
+      "APEDA RCMC registration & renewal",
+      "Trademark registration & objections",
+      "Company & LLP registration",
+      "MSME / Udyam registration"
+    ],
+    "tone": [
+      "Logo & brand identity design",
+      "Packaging design (with FSSAI & Legal Metrology compliance)",
+      "Merchandise design",
+      "Website design & development",
+      "Social media marketing & content",
+      "Influencer marketing (Instagram & Facebook)",
+      "Google Business Profile setup & optimization"
+    ],
+    "growth": [
+      "Financial planning & reporting",
+      "Business advisory for growth",
+      "Sales team training",
+      "Sales process & pipeline setup",
+      "Social selling coaching",
+      "Leadership & soft-skills training",
+      "New-hire onboarding programs",
+      "Startup registrations & launch planning"
+    ]
+  },
+  "rotation_anchor_date": "2027-01-01",
+  "voices": {
+    "male": "Puck",
+    "female": "Aoede"
+  }
+}

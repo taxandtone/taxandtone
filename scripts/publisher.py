@@ -1,0 +1,127 @@
+import os
+import time
+from pathlib import Path
+
+import requests
+
+GRAPH_VERSION = "v24.0"
+GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_VERSION}"
+
+
+def upload_to_github_release(file_path: Path, tag_name: str) -> str:
+    """Host the rendered MP4 as a public GitHub Release asset (zero Cloudinary)."""
+    token = os.environ.get("GITHUB_TOKEN", "")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if not token or not repo:
+        raise RuntimeError("Missing GITHUB_TOKEN or GITHUB_REPOSITORY for temporary video hosting")
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+    }
+    rel_resp = requests.post(
+        f"https://api.github.com/repos/{repo}/releases",
+        headers=headers,
+        json={
+            "tag_name": tag_name,
+            "name": f"Media {tag_name}",
+            "body": "Automated media upload for Instagram publishing.",
+            "draft": False,
+            "prerelease": True,
+        },
+        timeout=30,
+    )
+    if rel_resp.status_code == 422:
+        rel_resp = requests.get(
+            f"https://api.github.com/repos/{repo}/releases/tags/{tag_name}",
+            headers=headers,
+            timeout=30,
+        )
+    rel_resp.raise_for_status()
+    upload_url = rel_resp.json()["upload_url"].split("{")[0]
+
+    with file_path.open("rb") as f:
+        asset_resp = requests.post(
+            f"{upload_url}?name={file_path.name}",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "video/mp4",
+            },
+            data=f,
+            timeout=120,
+        )
+    asset_resp.raise_for_status()
+    return asset_resp.json()["browser_download_url"]
+
+
+def _wait_for_container(creation_id: str, token: str, max_wait: int = 180) -> None:
+    waited = 0
+    while waited < max_wait:
+        resp = requests.get(
+            f"{GRAPH_BASE}/{creation_id}",
+            params={"fields": "status_code", "access_token": token},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        status = resp.json().get("status_code")
+        if status == "FINISHED":
+            return
+        if status in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"Instagram container {creation_id} failed with status={status}: {resp.text}")
+        time.sleep(6)
+        waited += 6
+    raise RuntimeError(f"Timed out waiting for Instagram container {creation_id}")
+
+
+def publish_instagram_story(video_url: str) -> dict:
+    token = os.environ["META_PAGE_TOKEN"]
+    ig_user_id = os.environ["IG_USER_ID"]
+
+    create = requests.post(
+        f"{GRAPH_BASE}/{ig_user_id}/media",
+        data={
+            "media_type": "STORIES",
+            "video_url": video_url,
+            "access_token": token,
+        },
+        timeout=30,
+    )
+    create.raise_for_status()
+    creation_id = create.json()["id"]
+    _wait_for_container(creation_id, token)
+
+    pub = requests.post(
+        f"{GRAPH_BASE}/{ig_user_id}/media_publish",
+        data={"creation_id": creation_id, "access_token": token},
+        timeout=30,
+    )
+    pub.raise_for_status()
+    return pub.json()
+
+
+def publish_instagram_reel(video_url: str, caption: str) -> dict:
+    token = os.environ["META_PAGE_TOKEN"]
+    ig_user_id = os.environ["IG_USER_ID"]
+
+    create = requests.post(
+        f"{GRAPH_BASE}/{ig_user_id}/media",
+        data={
+            "media_type": "REELS",
+            "video_url": video_url,
+            "caption": caption,
+            "share_to_feed": "true",
+            "access_token": token,
+        },
+        timeout=30,
+    )
+    create.raise_for_status()
+    creation_id = create.json()["id"]
+    _wait_for_container(creation_id, token)
+
+    pub = requests.post(
+        f"{GRAPH_BASE}/{ig_user_id}/media_publish",
+        data={"creation_id": creation_id, "access_token": token},
+        timeout=30,
+    )
+    pub.raise_for_status()
+    return pub.json()

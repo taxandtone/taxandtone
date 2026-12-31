@@ -1,0 +1,79 @@
+name: Daily Video Story (11 AM IST)
+
+on:
+  schedule:
+    # Triggers at 10:40 AM IST (05:10 UTC) to target 11:00 AM IST delivery
+    - cron: '10 5 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Render only without publishing to Instagram'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+concurrency:
+  group: taxandtone-story
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish-story:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies (ffmpeg)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        run: playwright install chromium && playwright install-deps chromium
+
+      - name: Generate and publish 11 AM Video Story
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: python scripts/run_story.py
+
+      - name: Upload rendered preview artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-${{ github.run_id }}
+          path: out/
+          retention-days: 7
+
+      - name: Commit updated history.json
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "taxandtone-bot"
+          git config user.email "bot@taxandtone.com"
+          if ! git diff --quiet data/history.json; then
+            git add data/history.json
+            git commit -m "chore: log 11 AM story run [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi

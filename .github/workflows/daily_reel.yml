@@ -1,0 +1,79 @@
+name: Daily 30s Reel (8 PM IST)
+
+on:
+  schedule:
+    # Triggers at 7:40 PM IST (14:10 UTC) to target 8:00 PM IST delivery
+    - cron: '10 14 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Render only without publishing to Instagram/Facebook'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+concurrency:
+  group: taxandtone-reel
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish-reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies (ffmpeg)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        run: playwright install chromium && playwright install-deps chromium
+
+      - name: Generate and publish 8 PM Reel
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: python scripts/run_reel.py
+
+      - name: Upload rendered preview artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel-${{ github.run_id }}
+          path: out/
+          retention-days: 7
+
+      - name: Commit updated history.json
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "taxandtone-bot"
+          git config user.email "bot@taxandtone.com"
+          if ! git diff --quiet data/history.json; then
+            git add data/history.json
+            git commit -m "chore: log 8 PM reel run [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi

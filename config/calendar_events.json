@@ -1,0 +1,42 @@
+{
+  "fixed_annual": [
+    {"month_day": "01-01", "name": "New Year's Day", "type": "event", "pillar_hint": "growth", "angle": "Start the financial quarter and year with clean books, clear sales targets, and fresh branding"},
+    {"month_day": "01-11", "name": "GSTR-1 Monthly Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Filing GSTR-1 on time protects buyer ITC and prevents penalties"},
+    {"month_day": "01-14", "name": "Makar Sankranti / Pongal", "type": "festival", "pillar_hint": "tone", "angle": "Festive greeting blended with seasonal packaging, local offers, and brand warmth"},
+    {"month_day": "01-20", "name": "GSTR-3B Monthly Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Reconcile ITC before filing GSTR-3B to avoid cash-flow shocks and notices"},
+    {"month_day": "01-26", "name": "Republic Day", "type": "national_holiday", "pillar_hint": "growth", "angle": "Building compliant, proud Indian businesses that scale across markets"},
+    {"month_day": "01-31", "name": "Q3 TDS Return Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Accurate TDS filing keeps vendor trust intact and avoids daily late fees"},
+    {"month_day": "02-01", "name": "Union Budget Day", "type": "event", "pillar_hint": "tax", "angle": "What business owners should watch in compliance, tax planning, and cash flow"},
+    {"month_day": "02-11", "name": "GSTR-1 Monthly Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Clean sales invoices save hours during GST reconciliation"},
+    {"month_day": "02-20", "name": "GSTR-3B Monthly Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Avoid last-day GST portal rush and interest on late tax"},
+    {"month_day": "03-11", "name": "GSTR-1 Monthly Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Year-end GST invoice hygiene before 31 March closing"},
+    {"month_day": "03-15", "name": "Advance Tax Final Instalment (100%)", "type": "compliance", "pillar_hint": "tax", "angle": "100% of estimated advance tax is due to minimize interest"},
+    {"month_day": "03-20", "name": "GSTR-3B Monthly Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Year-end tax credit reconciliation"},
+    {"month_day": "03-31", "name": "Financial Year End", "type": "compliance", "pillar_hint": "tax", "angle": "Close your books, verify inventory, and plan next year's growth"},
+    {"month_day": "04-01", "name": "New Financial Year Begins", "type": "event", "pillar_hint": "growth", "angle": "Fresh invoice series, annual sales pipeline, and compliance calendar"},
+    {"month_day": "04-14", "name": "Ambedkar Jayanti / Baisakhi / Regional New Year", "type": "national_holiday", "pillar_hint": "tone", "angle": "Celebrate growth, community trust, and refreshing your brand identity"},
+    {"month_day": "05-01", "name": "Labour Day / International Workers' Day", "type": "event", "pillar_hint": "growth", "angle": "Stronger teams come from clear onboarding, training, and leadership"},
+    {"month_day": "05-30", "name": "LLP Form 11 Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Keep your LLP annual filing up to date to avoid heavy per-day late fees"},
+    {"month_day": "05-31", "name": "Q4 TDS Return Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Final quarterly TDS filing unlocks smooth Form 16/16A issuance"},
+    {"month_day": "06-15", "name": "Advance Tax Instalment 1 (15%)", "type": "compliance", "pillar_hint": "tax", "angle": "First advance tax instalment sets a stress-free tax year"},
+    {"month_day": "06-30", "name": "IEC Annual Update Window Ends", "type": "compliance", "pillar_hint": "tax", "angle": "Exporters must update their IEC every April–June to keep it active"},
+    {"month_day": "07-31", "name": "ITR & Q1 TDS Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Verify books and file ITR + TDS accurately before the deadline"},
+    {"month_day": "08-15", "name": "Independence Day", "type": "national_holiday", "pillar_hint": "growth", "angle": "Freedom from compliance stress lets Indian founders focus on scaling"},
+    {"month_day": "09-15", "name": "Advance Tax Instalment 2 (45%)", "type": "compliance", "pillar_hint": "tax", "angle": "Second advance tax instalment keeps interest costs under control"},
+    {"month_day": "10-02", "name": "Gandhi Jayanti", "type": "national_holiday", "pillar_hint": "tone", "angle": "Honest, transparent brands earn lasting customer trust"},
+    {"month_day": "10-30", "name": "LLP Form 8 Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Annual statement of account and solvency keeps your LLP compliant"},
+    {"month_day": "10-31", "name": "Q2 TDS Return Due Date", "type": "compliance", "pillar_hint": "tax", "angle": "Mid-year TDS accuracy prevents vendor disputes"},
+    {"month_day": "12-15", "name": "Advance Tax Instalment 3 (75%)", "type": "compliance", "pillar_hint": "tax", "angle": "Three-quarters of estimated tax due by mid-December"},
+    {"month_day": "12-25", "name": "Christmas", "type": "festival", "pillar_hint": "tone", "angle": "Warm festive greeting blended with year-end brand visibility and customer engagement"},
+    {"month_day": "12-31", "name": "Year-End Review", "type": "event", "pillar_hint": "growth", "angle": "Audit this year's numbers, celebrate wins, and build a clear plan for next year"}
+  ],
+  "moving_2027": [
+    {"date": "2027-03-22", "name": "Holi", "type": "festival", "pillar_hint": "tone", "angle": "Festival of colors — making your brand stand out memorably on shelf and online"},
+    {"date": "2027-03-10", "name": "Eid-ul-Fitr", "type": "festival", "pillar_hint": "tone", "angle": "Festive trust, seasonal campaigns, and warm customer outreach"},
+    {"date": "2027-04-15", "name": "Ram Navami", "type": "festival", "pillar_hint": "tone", "angle": "Festive greeting blended with authentic brand storytelling"},
+    {"date": "2027-08-18", "name": "Raksha Bandhan", "type": "festival", "pillar_hint": "tone", "angle": "Festive gifting surges demand packaging and social media readiness"},
+    {"date": "2027-09-06", "name": "Ganesh Chaturthi", "type": "festival", "pillar_hint": "growth", "angle": "New beginnings — ideal timing to launch registrations, websites, or sales campaigns"},
+    {"date": "2027-10-10", "name": "Dussehra / Vijayadashami", "type": "festival", "pillar_hint": "growth", "angle": "Festive peak season — prepare your sales pipeline and customer handling"},
+    {"date": "2027-10-29", "name": "Diwali", "type": "festival", "pillar_hint": "tone", "angle": "India's biggest festive shopping moment — packaging, promotions, and compliant invoicing"}
+  ]
+}
