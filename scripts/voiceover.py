@@ -54,8 +54,16 @@ def synthesize_voiceover(script_text: str, voice_name: str, out_wav: Path) -> fl
         raise RuntimeError("Missing GEMINI_API_KEY environment variable")
 
     out_wav.parent.mkdir(parents=True, exist_ok=True)
-    client = genai.Client(api_key=api_key)
-    models = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
+    # Explicitly use v1beta so speech_config is supported by the Gemini API
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(api_version="v1beta"),
+    )
+    models = [
+        "gemini-3.8-flash-tts",
+        "gemini-3.8-flash-lite-tts",
+        "gemini-2.5-flash-preview-tts",
+    ]
     last_err = None
 
     for model in models:
@@ -105,8 +113,11 @@ def synthesize_voiceover(script_text: str, voice_name: str, out_wav: Path) -> fl
                 _pcm_to_wav(pcm_path, out_wav, sample_rate=24000)
                 pcm_path.unlink(missing_ok=True)
 
-            return get_audio_duration(out_wav)
+            dur = get_audio_duration(out_wav)
+            print(f"[TTS] Synthesized using {model} ({voice_name}): {dur:.2f}s")
+            return dur
         except Exception as exc:
+            print(f"[TTS] {model} failed: {exc}")
             last_err = exc
 
     raise RuntimeError(f"Gemini TTS failed for voice '{voice_name}': {last_err}")
