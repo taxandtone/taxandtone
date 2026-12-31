@@ -1,0 +1,74 @@
+name: Publish Approved Reel (from Dry Run)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Dry-run ID from the Actions URL (leave blank to use the latest Daily 30s Reel dry run)'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: taxandtone-reel
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish-saved-reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: pip install requests
+
+      - name: Download saved dry-run Reel artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_RUN_ID: ${{ github.event.inputs.run_id }}
+        run: |
+          RUN_ID="$INPUT_RUN_ID"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --workflow=daily_reel.yml --status=success --limit 1 --json databaseId --jq '.[0].databaseId')
+            echo "No run_id provided — using latest successful Daily 30s Reel run: $RUN_ID"
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "ERROR: Could not find a successful Daily 30s Reel run."
+            exit 1
+          fi
+          echo "SOURCE_RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+          mkdir -p artifact_reel
+          gh run download "$RUN_ID" --name "reel-$RUN_ID" --dir artifact_reel
+          find artifact_reel -maxdepth 3 -ls
+
+      - name: Publish exact saved Reel, cover thumbnail & first comment
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ARTIFACT_DIR: artifact_reel
+        run: python scripts/publish_from_artifact.py
+
+      - name: Commit updated history.json
+        run: |
+          git config user.name "taxandtone-bot"
+          git config user.email "bot@taxandtone.com"
+          if ! git diff --quiet data/history.json; then
+            git add data/history.json
+            git commit -m "chore: log approved dry-run reel publish [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi
