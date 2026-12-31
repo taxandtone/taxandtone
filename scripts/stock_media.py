@@ -155,3 +155,43 @@ def fetch_scene_media(
                 return _download(url, media_dir / f"scene_{scene_idx}.mp4"), "video"
 
     return None, None
+
+def fetch_cover_photo(
+    queries: list[str] | str,
+    media_dir: Path,
+    used_ids: set[str],
+) -> tuple[Path | None, AssetType | None]:
+    """Fetch a dedicated, real, portrait Unsplash photo specifically for a high-CTR Reel cover."""
+    unsplash_key = os.environ.get("UNSPLASH_ACCESS_KEY", "").strip()
+    coverr_key = os.environ.get("COVERR_API_KEY", "").strip()
+
+    if isinstance(queries, str):
+        query_list = [queries]
+    else:
+        query_list = [q for q in queries if q and q.strip()]
+    query_list.extend([
+        "focused entrepreneur laptop desk",
+        "business owner reviewing finances",
+        "modern workspace founder portrait",
+    ])
+
+    if unsplash_key:
+        for q in query_list:
+            cands = _search_unsplash_photos(q, unsplash_key, used_ids)
+            if cands:
+                score, pid, url = cands[0]
+                used_ids.add(pid)
+                print(f"[COVER MEDIA] PHOTO (score={score:.1f}) q='{q}' id={pid}")
+                return _download(url, media_dir / "cover_bg.jpg"), "image"
+
+    # Fallback only if Unsplash returns nothing
+    if coverr_key:
+        for q in query_list:
+            cands = _search_coverr_videos(q, coverr_key, used_ids)
+            if cands:
+                score, vid_id, url = cands[0]
+                used_ids.add(vid_id)
+                print(f"[COVER MEDIA] FALLBACK VIDEO FRAME q='{q}' id={vid_id}")
+                return _download(url, media_dir / "cover_bg.mp4"), "video"
+
+    return None, None

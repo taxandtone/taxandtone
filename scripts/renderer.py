@@ -238,7 +238,7 @@ def render_reel_cover(
     hero_media_type: str | None,
     out_jpg: Path,
 ) -> Path:
-    """Create a high-CTR 1080x1920 Reel thumbnail centered inside IG's 4:5 / 1:1 grid safe zone."""
+    """Create a native, non-promotional, high-CTR Reel cover using a real photo + bold hook text."""
     out_jpg.parent.mkdir(parents=True, exist_ok=True)
     frame_jpg = out_jpg.with_suffix(".frame.jpg")
 
@@ -269,18 +269,15 @@ def render_reel_cover(
         b64 = base64.b64encode(frame_jpg.read_bytes()).decode("ascii")
         bg_data_uri = f"data:image/jpeg;base64,{b64}"
 
-    logo_uri = _logo_data_uri()
-    pillar = script.get("pillar", "tax")
-    pillar_label = pillar.capitalize()
-    shape_markup = PILLAR_SHAPE.get(pillar, PILLAR_SHAPE["tax"])
-    event_blend = script.get("event_blend", "").strip()
-    eyebrow = html.escape(event_blend or script.get("eyebrow", "MUST KNOW"))
-    headline_html = _highlight_gold(script.get("headline", "Protect & grow your business."))
-    service_label = html.escape(script.get("service", "Tax & Tone"))
+    kicker_raw = (script.get("cover_kicker") or script.get("event_blend") or script.get("eyebrow") or "").strip()
+    kicker = html.escape(kicker_raw.upper())
+    hook_raw = (script.get("cover_hook") or script.get("headline") or "").strip()
+    hook_html = _highlight_gold(hook_raw)
     bg_img_tag = f'<img class="bg-photo" src="{bg_data_uri}" />' if bg_data_uri else ""
-    logo_img = f'<img src="{logo_uri}" class="logo-img" />' if logo_uri else '<span class="gold">Tax &amp; Tone</span>'
+    kicker_html = f'<div class="kicker">{kicker}</div>' if kicker else ""
 
-    # Everything important sits strictly inside y=420..1500 (safe in 1:1 grid, 4:5 feed, & 9:16 Reels!)
+    # Native editorial layout: real photo stays bright & unobstructed on top;
+    # hook text sits strictly inside IG's 1:1 / 4:5 profile grid safe zone (y=440..1460).
     cover_html = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -288,154 +285,86 @@ def render_reel_cover(
 <style>
   {_font_faces_css()}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  html, body {{ width: 1080px; height: 1920px; overflow: hidden; font-family: 'Inter', sans-serif; color: #FFF; background: #0E1729; }}
+  html, body {{
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+    color: #FFFFFF;
+    background: #0E1729;
+  }}
   .bg-photo {{
     position: absolute;
     inset: 0;
     width: 1080px;
     height: 1920px;
     object-fit: cover;
-    object-position: center;
-    filter: contrast(1.08) saturate(1.12);
+    object-position: center 22%;
+    filter: contrast(1.06) saturate(1.08);
   }}
+  /* Keep top 46% of real photo clear & bright; deepen lower band for crisp text legibility */
   .scrim {{
-    position: absolute; inset: 0;
-    background: linear-gradient(
-      180deg,
-      rgba(14,23,41,0.70) 0%,
-      rgba(14,23,41,0.18) 28%,
-      rgba(14,23,41,0.32) 48%,
-      rgba(14,23,41,0.76) 72%,
-      rgba(14,23,41,0.94) 100%
-    );
-  }}
-  .gold-glow {{
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 82% 24%, rgba(244,165,28,0.22) 0%, rgba(244,165,28,0) 48%);
+    background: linear-gradient(
+      180deg,
+      rgba(10,14,22,0.06) 0%,
+      rgba(10,14,22,0.02) 34%,
+      rgba(10,14,22,0.38) 52%,
+      rgba(10,14,22,0.82) 70%,
+      rgba(10,14,22,0.92) 100%
+    );
   }}
-  .accent-bar {{ position: absolute; top: 0; left: 0; right: 0; height: 14px; background: #F4A51C; }}
-  /* Centered 1080x1080 Instagram Profile Grid Safe Zone (y=420 to y=1500) */
-  .safe-grid {{
+  /* Text anchored inside lower half of IG 1:1 grid safe zone (bottom at y=1440 => 480px from bottom) */
+  .hook-wrap {{
     position: absolute;
-    top: 440px;
     left: 72px;
     right: 72px;
-    height: 1030px;
+    bottom: 495px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     align-items: flex-start;
+    gap: 22px;
   }}
-  .top-row {{
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }}
-  .logo-img {{ height: 56px; width: auto; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.65)); }}
-  .pillar-chip {{
-    display: flex; align-items: center; gap: 10px;
-    padding: 12px 24px; border-radius: 999px;
-    background: rgba(14,23,41,0.78);
-    border: 2px solid #F4A51C;
-    font-size: 23px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-  }}
-  .hero-copy {{
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    width: 100%;
-    background: linear-gradient(135deg, rgba(14,23,41,0.76) 0%, rgba(14,23,41,0.52) 100%);
-    border: 1.5px solid rgba(255,255,255,0.18);
-    border-left: 8px solid #F4A51C;
-    border-radius: 26px;
-    padding: 34px 38px;
-    backdrop-filter: blur(8px);
-    box-shadow: 0 22px 54px rgba(0,0,0,0.52);
-  }}
-  .eyebrow-pill {{
+  .kicker {{
     display: inline-block;
-    align-self: flex-start;
-    padding: 10px 22px;
-    border-radius: 10px;
+    padding: 10px 20px;
+    border-radius: 8px;
     background: #F4A51C;
     color: #0E1729;
-    font-size: 24px;
+    font-family: 'Inter', sans-serif;
     font-weight: 700;
-    letter-spacing: 0.07em;
+    font-size: 24px;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.38);
   }}
-  .headline {{
+  .hook {{
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    font-size: 76px;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-    text-shadow: 0 8px 28px rgba(0,0,0,0.7);
+    font-size: 90px;
+    line-height: 1.03;
+    letter-spacing: -0.032em;
+    color: #FFFFFF;
+    text-shadow: 0 8px 34px rgba(0,0,0,0.78), 0 2px 10px rgba(0,0,0,0.65);
   }}
   .gold {{ color: #F4A51C; }}
-  .service-line {{
-    font-size: 30px;
-    font-weight: 600;
-    color: #E3E7EE;
-  }}
-  .bottom-row {{
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }}
-  .watch-pill {{
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 18px 32px;
-    border-radius: 999px;
+  .rule {{
+    width: 112px;
+    height: 8px;
+    border-radius: 99px;
     background: #F4A51C;
-    color: #0E1729;
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 700;
-    font-size: 29px;
-    box-shadow: 0 12px 30px rgba(244,165,28,0.4);
-  }}
-  .play-tri {{
-    width: 0; height: 0;
-    border-left: 18px solid #0E1729;
-    border-top: 11px solid transparent;
-    border-bottom: 11px solid transparent;
-  }}
-  .site {{
-    font-size: 28px;
-    font-weight: 600;
-    color: #F4F6F9;
-    text-shadow: 0 4px 16px rgba(0,0,0,0.7);
+    box-shadow: 0 4px 16px rgba(244,165,28,0.45);
   }}
 </style>
 </head>
 <body>
   {bg_img_tag}
   <div class="scrim"></div>
-  <div class="gold-glow"></div>
-  <div class="accent-bar"></div>
-  <div class="safe-grid">
-    <div class="top-row">
-      {logo_img}
-      <div class="pillar-chip">
-        <svg width="20" height="20" viewBox="0 0 24 24">{shape_markup}</svg>
-        <span>{pillar_label}</span>
-      </div>
-    </div>
-    <div class="hero-copy">
-      <div class="eyebrow-pill">{eyebrow}</div>
-      <h1 class="headline">{headline_html}</h1>
-      <div class="service-line">{service_label}</div>
-    </div>
-    <div class="bottom-row">
-      <div class="watch-pill"><span class="play-tri"></span><span>WATCH IN 30s</span></div>
-      <div class="site">taxandtone.com</div>
-    </div>
+  <div class="hook-wrap">
+    {kicker_html}
+    <h1 class="hook">{hook_html}</h1>
+    <div class="rule"></div>
   </div>
 </body>
 </html>"""

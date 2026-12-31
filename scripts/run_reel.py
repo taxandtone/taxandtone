@@ -5,7 +5,7 @@ from pathlib import Path
 from content_engine import HISTORY_PATH, generate_script, load_json, save_json
 from publisher import post_first_comment, publish_instagram_reel, upload_asset_to_github_release
 from renderer import render_reel_cover, render_video
-from stock_media import fetch_scene_media
+from stock_media import fetch_cover_photo, fetch_scene_media
 from voiceover import synthesize_voiceover
 
 OUT_DIR = Path(__file__).resolve().parent.parent / "out" / "reel"
@@ -48,10 +48,13 @@ def main() -> None:
     render_video(script, scene_media, wav_path, duration, OUT_DIR / "work", final_mp4)
     print(f"[REEL] Rendered: {final_mp4}")
 
-    # High-CTR custom Reel cover thumbnail (centered in IG profile grid safe zone)
-    hero_path, hero_type = scene_media[0]
+    # Dedicated native, non-promotional Reel cover (real Unsplash portrait photo + hook text)
+    cover_queries = script.get("cover_media_queries") or script["scenes"][0].get("media_queries") or ["entrepreneur desk laptop"]
+    cover_bg_path, cover_bg_type = fetch_cover_photo(cover_queries, media_dir, used_ids)
+    if not cover_bg_path:
+        cover_bg_path, cover_bg_type = scene_media[0]
     cover_jpg = OUT_DIR / f"cover-{script['date_ist']}.jpg"
-    render_reel_cover(script, hero_path, hero_type, cover_jpg)
+    render_reel_cover(script, cover_bg_path, cover_bg_type, cover_jpg)
     print(f"[REEL] Cover thumbnail ready: {cover_jpg}")
 
     caption = build_caption(script)
