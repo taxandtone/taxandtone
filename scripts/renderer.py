@@ -240,31 +240,34 @@ def render_reel_cover(
 ) -> Path:
     """Create a high-CTR 1080x1920 Reel thumbnail centered inside IG's 4:5 / 1:1 grid safe zone."""
     out_jpg.parent.mkdir(parents=True, exist_ok=True)
-    frame_png = out_jpg.with_suffix(".frame.png")
+    frame_jpg = out_jpg.with_suffix(".frame.jpg")
 
+    bg_data_uri = ""
     if hero_media_type == "video" and hero_media_path and hero_media_path.exists():
         subprocess.run(
             [
                 "ffmpeg", "-y", "-ss", "0.8", "-i", str(hero_media_path),
                 "-frames:v", "1",
                 "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
-                str(frame_png),
+                "-q:v", "2",
+                str(frame_jpg),
             ],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        bg_uri = frame_png.resolve().as_uri()
+        b64 = base64.b64encode(frame_jpg.read_bytes()).decode("ascii")
+        bg_data_uri = f"data:image/jpeg;base64,{b64}"
     elif hero_media_type == "image" and hero_media_path and hero_media_path.exists():
         subprocess.run(
             [
                 "ffmpeg", "-y", "-i", str(hero_media_path),
                 "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
-                str(frame_png),
+                "-q:v", "2",
+                str(frame_jpg),
             ],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        bg_uri = frame_png.resolve().as_uri()
-    else:
-        bg_uri = ""
+        b64 = base64.b64encode(frame_jpg.read_bytes()).decode("ascii")
+        bg_data_uri = f"data:image/jpeg;base64,{b64}"
 
     logo_uri = _logo_data_uri()
     pillar = script.get("pillar", "tax")
@@ -274,7 +277,7 @@ def render_reel_cover(
     eyebrow = html.escape(event_blend or script.get("eyebrow", "MUST KNOW"))
     headline_html = _highlight_gold(script.get("headline", "Protect & grow your business."))
     service_label = html.escape(script.get("service", "Tax & Tone"))
-    bg_css = f"background-image: url('{bg_uri}'); background-size: cover; background-position: center;" if bg_uri else "background: #0E1729;"
+    bg_img_tag = f'<img class="bg-photo" src="{bg_data_uri}" />' if bg_data_uri else ""
     logo_img = f'<img src="{logo_uri}" class="logo-img" />' if logo_uri else '<span class="gold">Tax &amp; Tone</span>'
 
     # Everything important sits strictly inside y=420..1500 (safe in 1:1 grid, 4:5 feed, & 9:16 Reels!)
@@ -285,19 +288,40 @@ def render_reel_cover(
 <style>
   {_font_faces_css()}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  html, body {{ width: 1080px; height: 1920px; overflow: hidden; font-family: 'Inter', sans-serif; color: #FFF; {bg_css} }}
+  html, body {{ width: 1080px; height: 1920px; overflow: hidden; font-family: 'Inter', sans-serif; color: #FFF; background: #0E1729; }}
+  .bg-photo {{
+    position: absolute;
+    inset: 0;
+    width: 1080px;
+    height: 1920px;
+    object-fit: cover;
+    object-position: center;
+    filter: contrast(1.08) saturate(1.12);
+  }}
   .scrim {{
     position: absolute; inset: 0;
-    background: radial-gradient(circle at 50% 48%, rgba(14,23,41,0.62) 0%, rgba(14,23,41,0.88) 100%);
+    background: linear-gradient(
+      180deg,
+      rgba(14,23,41,0.70) 0%,
+      rgba(14,23,41,0.18) 28%,
+      rgba(14,23,41,0.32) 48%,
+      rgba(14,23,41,0.76) 72%,
+      rgba(14,23,41,0.94) 100%
+    );
   }}
-  .accent-bar {{ position: absolute; top: 0; left: 0; right: 0; height: 12px; background: #F4A51C; }}
+  .gold-glow {{
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 82% 24%, rgba(244,165,28,0.22) 0%, rgba(244,165,28,0) 48%);
+  }}
+  .accent-bar {{ position: absolute; top: 0; left: 0; right: 0; height: 14px; background: #F4A51C; }}
   /* Centered 1080x1080 Instagram Profile Grid Safe Zone (y=420 to y=1500) */
   .safe-grid {{
     position: absolute;
     top: 440px;
-    left: 74px;
-    right: 74px;
-    height: 1040px;
+    left: 72px;
+    right: 72px;
+    height: 1030px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -309,28 +333,36 @@ def render_reel_cover(
     justify-content: space-between;
     align-items: center;
   }}
-  .logo-img {{ height: 54px; width: auto; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.55)); }}
+  .logo-img {{ height: 56px; width: auto; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.65)); }}
   .pillar-chip {{
     display: flex; align-items: center; gap: 10px;
     padding: 12px 24px; border-radius: 999px;
-    background: rgba(14,23,41,0.82);
+    background: rgba(14,23,41,0.78);
     border: 2px solid #F4A51C;
-    font-size: 24px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    font-size: 23px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
   }}
   .hero-copy {{
     display: flex;
     flex-direction: column;
-    gap: 26px;
+    gap: 24px;
     width: 100%;
+    background: linear-gradient(135deg, rgba(14,23,41,0.76) 0%, rgba(14,23,41,0.52) 100%);
+    border: 1.5px solid rgba(255,255,255,0.18);
+    border-left: 8px solid #F4A51C;
+    border-radius: 26px;
+    padding: 34px 38px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 22px 54px rgba(0,0,0,0.52);
   }}
   .eyebrow-pill {{
     display: inline-block;
     align-self: flex-start;
     padding: 10px 22px;
-    border-radius: 12px;
+    border-radius: 10px;
     background: #F4A51C;
     color: #0E1729;
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 700;
     letter-spacing: 0.07em;
     text-transform: uppercase;
@@ -338,17 +370,16 @@ def render_reel_cover(
   .headline {{
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    font-size: 84px;
-    line-height: 1.04;
+    font-size: 76px;
+    line-height: 1.05;
     letter-spacing: -0.03em;
-    text-shadow: 0 10px 36px rgba(0,0,0,0.72);
+    text-shadow: 0 8px 28px rgba(0,0,0,0.7);
   }}
   .gold {{ color: #F4A51C; }}
   .service-line {{
-    font-size: 32px;
+    font-size: 30px;
     font-weight: 600;
     color: #E3E7EE;
-    text-shadow: 0 4px 16px rgba(0,0,0,0.65);
   }}
   .bottom-row {{
     width: 100%;
@@ -360,14 +391,14 @@ def render_reel_cover(
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 18px 30px;
+    padding: 18px 32px;
     border-radius: 999px;
     background: #F4A51C;
     color: #0E1729;
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    font-size: 30px;
-    box-shadow: 0 12px 30px rgba(244,165,28,0.35);
+    font-size: 29px;
+    box-shadow: 0 12px 30px rgba(244,165,28,0.4);
   }}
   .play-tri {{
     width: 0; height: 0;
@@ -378,12 +409,15 @@ def render_reel_cover(
   .site {{
     font-size: 28px;
     font-weight: 600;
-    color: #E3E7EE;
+    color: #F4F6F9;
+    text-shadow: 0 4px 16px rgba(0,0,0,0.7);
   }}
 </style>
 </head>
 <body>
+  {bg_img_tag}
   <div class="scrim"></div>
+  <div class="gold-glow"></div>
   <div class="accent-bar"></div>
   <div class="safe-grid">
     <div class="top-row">
@@ -418,7 +452,7 @@ def render_reel_cover(
         ["ffmpeg", "-y", "-i", str(tmp_png), "-q:v", "2", str(out_jpg)],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
-    frame_png.unlink(missing_ok=True)
+    frame_jpg.unlink(missing_ok=True)
     tmp_png.unlink(missing_ok=True)
     return out_jpg
 
