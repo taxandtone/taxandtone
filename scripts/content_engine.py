@@ -198,7 +198,7 @@ Return ONLY valid JSON matching this exact schema:
         raise RuntimeError("Missing GEMINI_API_KEY environment variable")
 
     client = genai.Client(api_key=api_key)
-    models = ["gemini-2.5-flash", "gemini-2.5-pro"]
+    models = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash"]
     last_err = None
 
     for model in models:
@@ -213,6 +213,7 @@ Return ONLY valid JSON matching this exact schema:
                     ),
                 )
                 data = _extract_json(resp.text)
+                print(f"[CONTENT] Generated using {model}")
                 data.update({
                     "slot": slot,
                     "date_ist": rotation["date_ist"],
@@ -223,5 +224,6 @@ Return ONLY valid JSON matching this exact schema:
                 })
                 return data
             except Exception as exc:
+                print(f"[CONTENT] {model} attempt {attempt + 1} failed: {exc}")
                 last_err = exc
     raise RuntimeError(f"Failed to generate script after retries: {last_err}")
