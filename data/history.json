@@ -30,6 +30,16 @@
       "service": "Financial planning & reporting",
       "event_blend": "New Year's Day",
       "ig_media_id": "17907839235378072"
+    },
+    {
+      "slot": "reel",
+      "date_ist": "2027-01-01",
+      "language": "English",
+      "voice": "Aoede",
+      "topic_id": "new-year-sales-pipeline-setup",
+      "service": "Sales process & pipeline setup",
+      "event_blend": "New Year's Day",
+      "ig_media_id": "18109605365390249"
     }
   ]
 }
