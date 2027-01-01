@@ -20,6 +20,16 @@
       "event_blend": "Year-End Review",
       "ig_media_id": "18426166972086922",
       "source_run_id": "53005121877"
+    },
+    {
+      "slot": "story",
+      "date_ist": "2027-01-01",
+      "language": "English",
+      "voice": "Puck",
+      "topic_id": "q4-financial-reporting-new-year",
+      "service": "Financial planning & reporting",
+      "event_blend": "New Year's Day",
+      "ig_media_id": "17907839235378072"
     }
   ]
 }
