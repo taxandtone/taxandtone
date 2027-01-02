@@ -40,6 +40,16 @@
       "service": "Sales process & pipeline setup",
       "event_blend": "New Year's Day",
       "ig_media_id": "18109605365390249"
+    },
+    {
+      "slot": "story",
+      "date_ist": "2027-01-02",
+      "language": "Hindi",
+      "voice": "Aoede",
+      "topic_id": "msme-45-day-payment-rule",
+      "service": "MSME / Udyam registration",
+      "event_blend": "",
+      "ig_media_id": "18125420383989555"
     }
   ]
 }
