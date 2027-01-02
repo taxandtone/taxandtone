@@ -50,6 +50,16 @@
       "service": "MSME / Udyam registration",
       "event_blend": "",
       "ig_media_id": "18125420383989555"
+    },
+    {
+      "slot": "reel",
+      "date_ist": "2027-01-02",
+      "language": "Hindi",
+      "voice": "Puck",
+      "topic_id": "gst-itc-reconciliation-gstr2b",
+      "service": "GST return filing & reconciliation",
+      "event_blend": "",
+      "ig_media_id": "18137997070805806"
     }
   ]
 }
